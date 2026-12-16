@@ -1,122 +1,102 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useState } from 'react'
 import './App.css'
 
-function App() {
-  const [count, setCount] = useState(0)
+const api = '/api/v1'
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+async function read(path, options) {
+  const response = await fetch(api + path, options)
+  const data = await response.json()
+  if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Check the request and try again.')
+  return data
 }
 
-export default App
+function useResource(path) {
+  const [result, setResult] = useState({})
+  useEffect(() => {
+    if (!path) return
+    let active = true
+    read(path).then(data => { if (active) setResult({ path, data }) })
+      .catch(error => { if (active) setResult({ path, error: error.message }) })
+    return () => { active = false }
+  }, [path])
+  return result.path === path ? result : {}
+}
+
+function Reader({ params }) {
+  const { data, error } = useResource('/sections/' + params.get('section'))
+  if (error) return <p role="alert">{error}</p>
+  if (!data) return <p>Loading provision…</p>
+  const start = Number(params.get('start'))
+  const end = Number(params.get('end'))
+  const chars = Array.from(data.text)
+  const highlight = Number.isInteger(start) && Number.isInteger(end) && start >= 0 && end > start && end <= chars.length
+  const location = data.source_spans.find(([a, b]) => a <= start && start < b)?.[2] ?? data.first_location
+  const source = api + '/documents/' + data.document_id + '/source'
+  const label = data.kind === 'Schedule' ? data.number : data.kind + ' ' + data.number
+  return <article>
+    <p>{data.document_title} · {data.edition}</p>
+    <h1>{label}</h1><h2>{data.heading}</h2>
+    {data.warning && <p className="notice">{data.warning}</p>}
+    <p className="statute">{highlight
+      ? <>{chars.slice(0, start).join('')}<mark>{chars.slice(start, end).join('')}</mark>{chars.slice(end).join('')}</>
+      : data.text}</p>
+    <a href={source + (data.format === 'pdf' ? '#page=' + location : '')}>
+      {data.format === 'pdf' ? 'Open original PDF · page ' + location : 'Download original HTML · block ' + location}
+    </a>
+  </article>
+}
+
+function Research() {
+  const { data: documents = [], error } = useResource('/documents')
+  const [selected, setSelected] = useState('')
+  const docId = selected || String(documents[0]?.id ?? '')
+  const document = documents.find(item => String(item.id) === docId)
+  const tree = useResource(docId ? '/documents/' + docId + '/sections' : '')
+  const [question, setQuestion] = useState('What is the short title under section 1?')
+  const [result, setResult] = useState(null)
+  const [busy, setBusy] = useState(false)
+  async function submit(event) {
+    event.preventDefault()
+    setBusy(true)
+    setResult(null)
+    try {
+      setResult(await read('/research/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, document_id: Number(docId) }) }))
+    } catch (err) { setResult({ error: err.message }) }
+    finally { setBusy(false) }
+  }
+  return <>
+    <h1>Research library</h1>
+    {error && <p role="alert">{error}</p>}
+    <form onSubmit={submit}>
+      <label htmlFor="document">Source document</label>
+      <select id="document" value={docId} disabled={busy} onChange={e => { setSelected(e.target.value); setResult(null) }}>
+        {documents.map(doc => <option key={doc.id} value={doc.id}>{doc.title}</option>)}
+      </select>
+      <label htmlFor="question">Research question</label>
+      <textarea id="question" required minLength={3} maxLength={1000} value={question} disabled={busy}
+        onChange={e => { setQuestion(e.target.value); setResult(null) }} />
+      <button disabled={busy || !docId || question.trim().length < 3}>{busy ? 'Reading provisions…' : 'Find cited answer'}</button>
+    </form>
+    <div aria-live="polite">{result && <section>
+      <h2>{result.error ? 'Answer unavailable' : 'Research result'}</h2>
+      <p className="statute">{result.error || result.answer}</p>
+      {!!result.closest?.length && <h3>Closest provisions</h3>}
+      {(result.citations?.length ? result.citations : result.closest || []).map(c =>
+        <p key={c.start + '-' + c.section_id}><a href={c.reader_url} target="_blank" rel="noreferrer">{c.label}</a></p>)}
+    </section>}</div>
+    {document && <details key={docId}><summary>Browse provisions</summary>
+      <p>{document.edition}</p>
+      {document.warnings.map(w => <p className="notice" key={w}>{w}</p>)}
+      {tree.error && <p role="alert">{tree.error}</p>}
+      <ul>{tree.data?.map(s => <li key={s.id}><a href={'/?section=' + s.id}>
+        {s.kind === 'Schedule' ? s.heading : s.kind + ' ' + s.number + ' · ' + s.heading}</a></li>)}</ul>
+    </details>}
+  </>
+}
+
+export default function App() {
+  const params = new URLSearchParams(window.location.search)
+  return <><header><a href="/">Law-Morph</a></header>
+    <main>{params.has('section') ? <Reader params={params} /> : <Research />}</main></>
+}

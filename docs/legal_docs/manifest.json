@@ -1,0 +1,34 @@
+[
+  {
+    "file": "dpdp_2023.pdf",
+    "title": "Digital Personal Data Protection Act, 2023",
+    "kind": "Section",
+    "edition": "Gazette of 11 August 2023, Act 22 of 2023",
+    "official_reference": "https://egazette.gov.in/WriteReadData/2023/248045.pdf",
+    "sha256": "4deb23981d3010c8225a2ff6149e7243dc2268455b299e283afebdd7b72a7d15"
+  },
+  {
+    "file": "it_act_2000_updated.pdf",
+    "title": "Information Technology Act, 2000",
+    "kind": "Section",
+    "edition": "Bundled consolidated copy, consolidation date unconfirmed",
+    "official_reference": "https://www.indiacode.nic.in/indiacode/handle/123456789/1999",
+    "sha256": "e71725fa32e892f887308816046c42275fc855b5cbb4ee1063cdbd518f165140"
+  },
+  {
+    "file": "dpdp_rules_2025.pdf",
+    "title": "Digital Personal Data Protection Rules, 2025",
+    "kind": "Rule",
+    "edition": "Gazette of 13 November 2025, G.S.R. 846(E)",
+    "official_reference": "https://egazette.gov.in/WriteReadData/2025/267650.pdf",
+    "sha256": "eabc7d05e013144615d78ddc0e8b9c9aac1920e814f4fad38ce6560951f5aa08"
+  },
+  {
+    "file": "it_rules_2021.pdf",
+    "title": "Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021",
+    "kind": "Rule",
+    "edition": "Consolidated copy marked updated 10 February 2026",
+    "official_reference": "https://www.meity.gov.in/static/uploads/2026/03/0b576f2071694b52e4cd6bb1b6dfab1e.pdf",
+    "sha256": "a4c1a468dab5ffa29280a8d37a10a2a0d4d2644394ce5254db5b9eb714422c9d"
+  }
+]
